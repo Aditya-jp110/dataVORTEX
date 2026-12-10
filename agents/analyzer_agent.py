@@ -57,7 +57,7 @@ class AnalyzerAgent(BaseAgent):
             analysis_type = task.get('analysis_type', self._determine_analysis_type(data))
 
             # Perform analysis
-            result = self.analyze(data, analysis_type)
+            result = self.analyze(data, analysis_type, task.get("target_column"))
 
             execution_time = time.time() - start_time
             self._log_task_complete(task_id, result['status'] == 'success')
@@ -89,7 +89,7 @@ class AnalyzerAgent(BaseAgent):
 
         return 'descriptive'
 
-    def analyze(self, data: Any, analysis_type: str) -> Dict[str, Any]:
+    def analyze(self, data: Any, analysis_type: str, target_column: Optional[str] = None) -> Dict[str, Any]:
         """
         Main analysis method.
 
@@ -102,9 +102,9 @@ class AnalyzerAgent(BaseAgent):
         """
         try:
             if analysis_type == 'classification':
-                return self.perform_classification(data)
+                return self.perform_classification(data, target_column)
             elif analysis_type == 'regression':
-                return self.perform_regression(data)
+                return self.perform_regression(data, target_column)
             elif analysis_type == 'clustering':
                 return self.perform_clustering(data)
             elif analysis_type == 'sentiment':
@@ -123,7 +123,18 @@ class AnalyzerAgent(BaseAgent):
             self.logger.error(f"Analysis error: {e}")
             return {'status': 'error', 'message': str(e)}
 
-    def perform_classification(self, data: Any) -> Dict[str, Any]:
+    @staticmethod
+    def _resolve_target(df: pd.DataFrame, target_column: Optional[str]) -> str:
+        if target_column is not None:
+            if target_column not in df.columns:
+                raise ValueError(f"Target column {target_column!r} is not in the CSV.")
+            return target_column
+        for name in ("target", "label", "churn_risk"):
+            if name in df.columns:
+                return name
+        raise ValueError("Choose a target column for classification or regression.")
+
+    def perform_classification(self, data: Any, target_column: Optional[str] = None) -> Dict[str, Any]:
         """
         Perform classification analysis.
 
@@ -144,14 +155,7 @@ class AnalyzerAgent(BaseAgent):
             else:
                 df = data
 
-            # Identify target column (assume last column or 'target')
-            if 'target' in df.columns:
-                target_col = 'target'
-            elif 'label' in df.columns:
-                target_col = 'label'
-            else:
-                # Use last column as target
-                target_col = df.columns[-1]
+            target_col = self._resolve_target(df, target_column)
 
             # Prepare features and target
             X = df.drop(columns=[target_col])
@@ -215,7 +219,7 @@ class AnalyzerAgent(BaseAgent):
         except Exception as e:
             return {'status': 'error', 'message': f'Classification error: {str(e)}'}
 
-    def perform_regression(self, data: Any) -> Dict[str, Any]:
+    def perform_regression(self, data: Any, target_column: Optional[str] = None) -> Dict[str, Any]:
         """
         Perform regression analysis.
 
@@ -236,11 +240,7 @@ class AnalyzerAgent(BaseAgent):
             else:
                 df = data
 
-            # Identify target column
-            if 'target' in df.columns:
-                target_col = 'target'
-            else:
-                target_col = df.columns[-1]
+            target_col = self._resolve_target(df, target_column)
 
             # Prepare features and target
             X = df.drop(columns=[target_col])

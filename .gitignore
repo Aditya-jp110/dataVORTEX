@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+*.log
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+output/
+logs/
+models/

@@ -311,6 +311,8 @@ class OrchestratorAgent(BaseAgent):
             processed_data = processor_result.get('output', {}).get('data', [])
             input_data = {
                 'data': processed_data,
+                'output_dir': workflow['data_info'].get('output_dir'),
+                'quality_comparison': processor_result.get('output', {}).get('processing_info', {}).get('quality_comparison', {}),
                 'insights': (previous_output or {}).get('insights', []),
                 'analysis_results': (previous_output or {}).get('analysis_results', {})
             }
@@ -327,6 +329,7 @@ class OrchestratorAgent(BaseAgent):
         }
         if agent_type == 'analyzer':
             task['analysis_type'] = workflow['data_info'].get('analysis_type', 'classification')
+            task['target_column'] = workflow['data_info'].get('target_column')
         return task
 
     async def _execute_agent_task_with_retry(self, agent_type: str, task: Dict[str, Any]) -> Dict[str, Any]:
@@ -386,7 +389,11 @@ class OrchestratorAgent(BaseAgent):
             )
 
         self.logger.info(f"Executing {agent_type} task {task['task_id']}")
-        return await asyncio.to_thread(agent_class().process_task, task)
+        agent = agent_class()
+        if agent_type == 'visualization' and task['input_data'].get('output_dir'):
+            agent.output_path = Path(task['input_data']['output_dir'])
+            agent.output_path.mkdir(parents=True, exist_ok=True)
+        return await asyncio.to_thread(agent.process_task, task)
 
     def get_workflow_status(self, workflow_id: str) -> Dict[str, Any]:
         """Get current workflow status."""
@@ -454,10 +461,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run the multi-agent analytics workflow")
     parser.add_argument(
         '--input',
-        default=os.getenv('PIPELINE_INPUT', '/app/data/sample_customers.csv'),
+        default=os.getenv('PIPELINE_INPUT', 'data/sample_customers.csv'),
         help='CSV input path (defaults to the sample customer file)'
     )
     parser.add_argument('--analysis-type', default='classification')
+    parser.add_argument('--target', help='Column to predict for classification or regression')
     args = parser.parse_args()
 
     data_path = Path(args.input)
@@ -472,7 +480,8 @@ def main() -> int:
         'file_path': str(data_path),
         'size_bytes': data_path.stat().st_size,
         'is_streaming': False,
-        'analysis_type': args.analysis_type
+        'analysis_type': args.analysis_type,
+        'target_column': args.target
     }
 
     orchestrator = OrchestratorAgent()

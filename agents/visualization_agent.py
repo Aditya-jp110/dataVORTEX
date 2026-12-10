@@ -9,6 +9,7 @@ import plotly.graph_objects as go
 import plotly.express as px
 from typing import Dict, Any, List, Optional
 from datetime import datetime
+from html import escape
 from pathlib import Path
 from agents.base_agent import BaseAgent
 from utils.config import config
@@ -75,7 +76,9 @@ class VisualizationAgent(BaseAgent):
             visualizations.extend(charts)
 
             # Create report
-            report_path = self.create_report(insights, visualizations)
+            report_path = self.create_report(insights, visualizations, input_data.get('quality_comparison'))
+            if report_path is None:
+                return self._create_error_response('Could not write the HTML report', retryable=False)
             if report_path:
                 visualizations.append({
                     'type': 'report',
@@ -197,7 +200,7 @@ class VisualizationAgent(BaseAgent):
             )
 
             # Save dashboard
-            timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+            timestamp = datetime.now().strftime('%Y%m%d_%H%M%S_%f')
             dashboard_path = self.output_path / f"dashboard_{timestamp}.html"
             fig.write_html(str(dashboard_path))
 
@@ -283,7 +286,7 @@ class VisualizationAgent(BaseAgent):
                 height=400
             )
 
-            timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+            timestamp = datetime.now().strftime('%Y%m%d_%H%M%S_%f')
             chart_path = self.output_path / f"feature_importance_{timestamp}.html"
             fig.write_html(str(chart_path))
 
@@ -314,7 +317,7 @@ class VisualizationAgent(BaseAgent):
                 height=400
             )
 
-            timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+            timestamp = datetime.now().strftime('%Y%m%d_%H%M%S_%f')
             chart_path = self.output_path / f"distributions_{timestamp}.html"
             fig.write_html(str(chart_path))
 
@@ -344,7 +347,7 @@ class VisualizationAgent(BaseAgent):
                 width=600
             )
 
-            timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+            timestamp = datetime.now().strftime('%Y%m%d_%H%M%S_%f')
             chart_path = self.output_path / f"correlation_{timestamp}.html"
             fig.write_html(str(chart_path))
 
@@ -354,7 +357,8 @@ class VisualizationAgent(BaseAgent):
             self.logger.error(f"Correlation heatmap failed: {e}")
             return None
 
-    def create_report(self, insights: List[Dict], visualizations: List[Dict]) -> Optional[Path]:
+    def create_report(self, insights: List[Dict], visualizations: List[Dict],
+                      quality_comparison: Optional[Dict] = None) -> Optional[Path]:
         """
         Create HTML report with insights and visualizations.
 
@@ -386,18 +390,26 @@ class VisualizationAgent(BaseAgent):
                 "<body>",
                 f"<h1>Multi-Agent Analytics Report</h1>",
                 f"<p class='timestamp'>Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</p>",
-                "<h2>Key Insights</h2>"
+                "<h2>Data quality</h2>" if quality_comparison else ""
             ]
+
+            if quality_comparison:
+                html_parts.append("<table><tr><th>Metric</th><th>Before</th><th>After</th></tr>")
+                for name, before in quality_comparison['before'].items():
+                    after = quality_comparison['after'][name]
+                    html_parts.append(f"<tr><td>{escape(name)}</td><td>{before}</td><td>{after}</td></tr>")
+                html_parts.append("</table>")
+            html_parts.append("<h2>Key Insights</h2>")
 
             # Add insights
             for insight in insights[:10]:  # Top 10
-                impact = insight.get('impact', 'MEDIUM')
+                impact = escape(str(insight.get('impact', 'MEDIUM')))
                 html_parts.append(f"<div class='insight impact-{impact}'>")
-                html_parts.append(f"<div class='insight-title'>{insight.get('title', 'Insight')}</div>")
-                html_parts.append(f"<p>{insight.get('description', '')}</p>")
+                html_parts.append(f"<div class='insight-title'>{escape(str(insight.get('title', 'Insight')))}</div>")
+                html_parts.append(f"<p>{escape(str(insight.get('description', '')))}</p>")
                 if insight.get('recommendation'):
-                    html_parts.append(f"<p><strong>Recommendation:</strong> {insight['recommendation']}</p>")
-                html_parts.append(f"<p><em>Impact: {impact} | Urgency: {insight.get('urgency', 'N/A')}</em></p>")
+                    html_parts.append(f"<p><strong>Recommendation:</strong> {escape(str(insight['recommendation']))}</p>")
+                html_parts.append(f"<p><em>Impact: {impact} | Urgency: {escape(str(insight.get('urgency', 'N/A')))}</em></p>")
                 html_parts.append("</div>")
 
             # Add visualizations section
@@ -412,7 +424,7 @@ class VisualizationAgent(BaseAgent):
             html_parts.extend(["</body>", "</html>"])
 
             # Write report
-            timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+            timestamp = datetime.now().strftime('%Y%m%d_%H%M%S_%f')
             report_path = self.output_path / f"report_{timestamp}.html"
 
             with open(report_path, 'w', encoding='utf-8') as f:

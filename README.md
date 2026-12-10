@@ -1,6 +1,6 @@
 # Multi-Agent Big Data Analytics Platform
 
-A production-ready multi-agent system that automatically converts structured and unstructured big data into meaningful insights using collaborative AI agents.
+A multi-agent analytics prototype that automatically converts structured and unstructured big data into meaningful insights using collaborative AI agents.
 
 ## 🚀 Features
 
@@ -56,7 +56,7 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 
 3. **Install dependencies**
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-demo.txt
 ```
 
 4. **Configure environment**
@@ -80,6 +80,25 @@ docker run -d -p 6379:6379 redis:7-alpine
 ```bash
 python examples/complete_example.py
 ```
+
+### Try your own CSV
+
+```bash
+python -m agents.orchestrator_agent --input data/your_data.csv --analysis-type classification --target your_label
+```
+
+For a local browser interface, start Redis, then run:
+
+```bash
+python -m pip install -r requirements-ui.txt
+python -m streamlit run app.py --server.address 127.0.0.1
+```
+
+Upload a CSV, choose the analysis and (for classification or regression) the
+target column, then download the HTML report and charts as a ZIP. The report
+compares row counts, missing cells, and duplicate rows before and after cleaning.
+Keep this demo local and use sample or non-sensitive data. Optional database/NLP
+features may require additional packages from `requirements.txt`.
 
 ## 🐳 Docker Deployment
 
@@ -360,28 +379,11 @@ pytest --cov=agents tests/
 pytest tests/test_orchestrator.py
 ```
 
-## 📈 Performance
+## Performance and deployment notes
 
-**Scalability:**
-- Handles datasets from 1KB to 1TB+
-- Processes 10,000+ records/second (structured data)
-- Supports 100+ concurrent workflows
-- Sub-second latency for streaming
-
-**Optimization:**
-- Automatic pipeline selection based on data size
-- Parallel agent execution
-- Redis caching
-- Batch processing for large datasets
-
-## 🔒 Security
-
-- TLS/SSL for data in transit
-- Encrypted credentials storage
-- Input validation and sanitization
-- SQL injection prevention
-- RBAC for API access
-- Audit logging
+The smoke test covers the bundled customer CSV. Throughput, maximum dataset size,
+production authentication, and streaming latency have not been benchmarked or
+verified. Treat the Docker setup as a local demo and keep Redis private.
 
 ## 📝 API Documentation
 

@@ -117,6 +117,13 @@ class DataProcessorAgent(BaseAgent):
             df = data.copy()
 
         original_shape = df.shape
+        def quality_counts(frame):
+            return {
+                'Rows': int(len(frame)),
+                'Missing cells': int(frame.isna().sum().sum()),
+                'Duplicate rows': int(frame.duplicated().sum())
+            }
+        before = quality_counts(df)
         processing_steps = []
 
         # Step 1: Remove duplicates
@@ -149,6 +156,7 @@ class DataProcessorAgent(BaseAgent):
                 'original_shape': original_shape,
                 'processed_shape': df.shape,
                 'rows_removed': original_shape[0] - df.shape[0],
+                'quality_comparison': {'before': before, 'after': quality_counts(df)},
                 'processing_steps': processing_steps,
                 'timestamp': datetime.now().isoformat()
             }
@@ -163,20 +171,20 @@ class DataProcessorAgent(BaseAgent):
                 if pd.api.types.is_numeric_dtype(df_clean[col]):
                     # Numeric columns
                     if self.missing_value_strategy == 'mean':
-                        df_clean[col].fillna(df_clean[col].mean(), inplace=True)
+                        df_clean[col] = df_clean[col].fillna(df_clean[col].mean())
                     elif self.missing_value_strategy == 'median':
-                        df_clean[col].fillna(df_clean[col].median(), inplace=True)
+                        df_clean[col] = df_clean[col].fillna(df_clean[col].median())
                     elif self.missing_value_strategy == 'forward_fill':
                         df_clean[col] = df_clean[col].ffill()
                     else:
-                        df_clean[col].fillna(0, inplace=True)
+                        df_clean[col] = df_clean[col].fillna(0)
                 else:
                     # Categorical/string columns
                     mode_value = df_clean[col].mode()
                     if len(mode_value) > 0:
-                        df_clean[col].fillna(mode_value[0], inplace=True)
+                        df_clean[col] = df_clean[col].fillna(mode_value[0])
                     else:
-                        df_clean[col].fillna('unknown', inplace=True)
+                        df_clean[col] = df_clean[col].fillna('unknown')
 
         return df_clean
 
